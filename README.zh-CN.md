@@ -1,36 +1,20 @@
 # BlueCode
 
-为 [OpenCode](https://github.com/anomalyco/opencode) 提供上下文优化和可选的工具安全检查：通过一个插件连接 RTK 子进程与 headroomd 守护进程，分别负责工具输出压缩，以及有预算的分层会话记忆与证据按需恢复。VSecAgent 独立子进程提供执行前风险检查和归档前脱敏。
+BlueCode 是一个独立开发的 [OpenCode](https://github.com/anomalyco/opencode) 学习插件，能压缩工具输出、按需取回较早的上下文，并提供可选的工具安全检查。
 
 [English](README.md) · [架构](docs/architecture.md) · [Headroom 使用指南](docs/headroom-layered.md) · [Headroom 消融结果](docs/headroom-retention.md) · [VSecAgent 指南](docs/vsecagent.md) · [操作手册](docs/operations.md)
 
-本仓库是独立学习实现，不是 vivo 的 BlueCode 私有源码。评测包括确定性合成历史回放，以及通过真实 OpenCode 调用 LLM 完成的小型编码任务，两者分别报告。
+本项目用于学习，与 vivo 的私有实现相互独立。下文分别报告合成回放和实际模型任务的结果。
 
-## 订单与售后业务评测
+## 从长日志找回一次失败
 
-新增[业务评测说明](docs/order-after-sales-evaluation.md)：三份固定的创建订单、取消订单、部分退款任务，容器隔离执行、外部 HTTP 验收，以及自然任务 12 次＋历史压力任务 4 次的关闭压缩／RTK＋Headroom 对照。从仓库根目录运行 `bun run eval:business plan`、`bun run eval:business validate --output /tmp/business-acceptance.json`、`bun run eval:business:build`，再按说明执行离线机制检查。[面试演示路线](docs/order-after-sales-interview.md)和[阶段进度](docs/order-after-sales-progress.md)区分离线机制证据与在线结果。目前 16 次免费模型运行均因缺 Zen 凭据待执行，不报告业务正确率或实际 token 收益。
+假设一次测试产生了大量日志。RTK 压缩重复输出并保留失败诊断。随着对话增长，headroomd 可以将更早的观察归档。需要回看验证逻辑时，在当前项目和会话中搜索已归档的片段。
 
-## 工作方式
+```text
+headroom_retrieve(query="src/auth.ts validation", maxTokens=2048)
+```
 
-| 组件 | 职责 |
-|---|---|
-| RTK | 保守压缩已识别的命令输出，保护代码、diff 变更行和完整失败诊断。512 token 是软目标，保护内容允许超额。 |
-| headroomd | 归档较早的工具观察和明确标注的材料，维护任务状态与有预算的分层记忆，复用未变内容的分析，并跨过保护内容进行安全局部替换；保护用户需求、修正、近期轮次、活动工具及未知内容。 |
-| VSecAgent | 本地八类规则与有限 JS/TS、Bash 语法分析；高置信严重风险阻断；工具、模型文本与归档证据脱敏。默认关闭，安全示例使用 enforce。 |
-| 插件 | 每实例拥有客户端与状态，以真实 project/session 隔离检索；根据模型窗口规划，与上游 compaction 协调。 |
-| 检索 | FTS5/BM25 先返回命中片段，再按需分页展开原文、归档历史或摘要节点；返回内容绕过 RTK。 |
-
-通过 `headroom.strategy: "layered"` 启用新策略。默认仍为 `legacy`，等待完整切换验收；两种规则路径均可离线运行，可选的后台 LLM 摘要默认关闭。详见[配置与默认策略决定](docs/headroom-layered-acceptance.md#默认策略决定)。
-
-RTK 使用 stdio 协议 v3，headroomd 使用 Unix socket 协议 v3。持久数据与临时 socket 分离。压缩故障保留已过滤的宿主内容或暂停规划；归档缺失、损坏会显式报告。RTK 保存实际收到文本的 sanitized 版本，无法恢复进入 hook 前已被宿主截去的内容。
-
-`security.mode: "enforce"` 独立于压缩开关：关闭 RTK／headroom 后安全检查仍生效。扫描故障拒绝写入、执行及未知副作用；脱敏失败以暂不可用提示替代对应文本。安全开启后使用独立的策略绑定归档，恢复对象是脱敏后的完整证据。手工 shell、模板提前执行、后续插件修改、文件竞态和非文本附件属于已声明的覆盖限制。见[安全配置](examples/opencode-security.json)及[实现与边界](docs/vsecagent.md)。
-
-## VSecAgent 本地验收
-
-冻结的 320 例样例在修复后复测：风险检出 **160/160**，预标注严重风险阻断 **78/78**，正常样例误阻断／误告警均为 **0/160**。首次验收失败与修复记录保留，复测不冒充盲评；八类规则仍有明确的部分覆盖范围。[规则与性能报告](docs/vsecagent-evaluation.md)
-
-真实 **OpenCode 1.18.23** 使用本地模拟模型验证普通工具、多文件补丁、MCP、子 Agent、code-mode 及扫描故障，外部 LLM 调用为 **0**。安全关闭后，legacy 与 layered 的四组压缩输入与已有记录逐项一致。CI 新增离线安全质量门禁；安全遮蔽不计为压缩收益。[宿主与兼容性证据](docs/vsecagent-integration.md)
+先看命中片段，再按需展开原文。开启安全检查后，恢复范围限于已归档的脱敏文本。[查看检索与分页示例](docs/headroom-layered.md)
 
 ## 实现架构
 
@@ -193,6 +177,28 @@ flowchart TB
 
 源码：[运行时](packages/plugin/src/runtime.ts)、[分层规划器](packages/headroomd/src/layered.ts)、[原子操作](packages/headroomd/src/layered-operations.ts)、[节点存储](packages/headroomd/src/store/nodes.ts)、[节点检索](packages/headroomd/src/node-retrieval.ts)、[后台增强](packages/headroomd/src/enhancement-integration.ts)。配置、预算和迁移详见[使用指南](docs/headroom-layered.md)与[协议](docs/protocol.md)。
 
+## 工作方式
+
+| 组件 | 职责 |
+|---|---|
+| RTK | 保守压缩已识别的命令输出，保护代码、diff 变更行和完整失败诊断。512 token 是软目标，保护内容允许超额。 |
+| headroomd | 归档较早的工具观察和明确标注的材料，维护任务状态与有预算的分层记忆，复用未变内容的分析，并跨过保护内容进行安全局部替换；保护用户需求、修正、近期轮次、活动工具及未知内容。 |
+| VSecAgent | 本地八类规则与有限 JS/TS、Bash 语法分析；高置信严重风险阻断；工具、模型文本与归档证据脱敏。默认关闭，安全示例使用 enforce。 |
+| 插件 | 每实例拥有客户端与状态，以真实 project/session 隔离检索；根据模型窗口规划，与上游 compaction 协调。 |
+| 检索 | FTS5/BM25 先返回命中片段，再按需分页展开原文、归档历史或摘要节点；返回内容绕过 RTK。 |
+
+通过 `headroom.strategy: "layered"` 启用新策略。默认仍为 `legacy`，等待完整切换验收；两种规则路径均可离线运行，可选的后台 LLM 摘要默认关闭。详见[配置与默认策略决定](docs/headroom-layered-acceptance.md#默认策略决定)。
+
+RTK 使用 stdio 协议 v3，headroomd 使用 Unix socket 协议 v3。持久数据与临时 socket 分离。压缩故障保留已过滤的宿主内容或暂停规划；归档缺失、损坏会显式报告。RTK 保存实际收到文本的 sanitized 版本，无法恢复进入 hook 前已被宿主截去的内容。
+
+`security.mode: "enforce"` 独立于压缩开关：关闭 RTK／headroom 后安全检查仍生效。扫描故障拒绝写入、执行及未知副作用；脱敏失败以暂不可用提示替代对应文本。安全开启后使用独立的策略绑定归档，恢复对象是脱敏后的完整证据。手工 shell、模板提前执行、后续插件修改、文件竞态和非文本附件属于已声明的覆盖限制。见[安全配置](examples/opencode-security.json)及[实现与边界](docs/vsecagent.md)。
+
+## VSecAgent 本地验收
+
+冻结的 320 例样例在修复后复测：风险检出 **160/160**，预标注严重风险阻断 **78/78**，正常样例误阻断／误告警均为 **0/160**。首次验收失败与修复记录保留，复测不冒充盲评；八类规则仍有明确的部分覆盖范围。[规则与性能报告](docs/vsecagent-evaluation.md)
+
+真实 **OpenCode 1.18.23** 使用本地模拟模型验证普通工具、多文件补丁、MCP、子 Agent、code-mode 及扫描故障，外部 LLM 调用为 **0**。安全关闭后，legacy 与 layered 的四组压缩输入与已有记录逐项一致。CI 新增离线安全质量门禁；安全遮蔽不计为压缩收益。[宿主与兼容性证据](docs/vsecagent-integration.md)
+
 ## 本地运行
 
 使用 **Bun 1.4.0**。目标平台为 Linux/macOS；本次本地验证在 macOS 完成，Linux 已配置 CI，执行状态见[实际流水线](https://github.com/EthyleneC2H4/Bluecode/actions)。
@@ -292,6 +298,10 @@ verify 包含全工作区 strict 类型检查、测试、依赖方向，以及�
 | 工程回放：查询＋首命中展开 | 197,686 → 181,048（**降低 8.42%**）；两组事实 10/10、约束 3/3 |
 
 超时组不参与收益计算，不按零输入处理。结合上述回归和实机压力配置的适用范围，默认切换门槛仍未全部满足：**默认保留 `legacy`，LLM 增强继续关闭**。原始数据见[专用回放结果](packages/eval/headroom-layered-results.json)。
+
+### 订单与售后评测
+
+已提交[离线验收结果](packages/eval/evidence/order-after-sales/acceptance-validity.json)。[在线计划](packages/eval/evidence/order-after-sales/online-pending.json) 中的 16 次运行均标为 `not_run`。任务、对照组和运行命令见[评测指南](docs/order-after-sales-evaluation.md) · [评测解读](docs/order-after-sales-interview.md) · [进度记录](docs/order-after-sales-progress.md)。
 
 ## 开发
 

@@ -1,36 +1,20 @@
 # BlueCode
 
-Context engineering and optional tool safety for [OpenCode](https://github.com/anomalyco/opencode): one plugin connects an RTK subprocess for tool-output compression and a headroomd daemon for budgeted, layered conversation memory and on-demand evidence recovery. An independent VSecAgent subprocess checks tool requests and sanitizes evidence before archival.
+BlueCode is an independent [OpenCode](https://github.com/anomalyco/opencode) plugin that compresses tool output, retrieves earlier context and optionally checks tool requests.
 
 [简体中文](README.zh-CN.md) · [Architecture](docs/architecture.md) · [Headroom guide](docs/headroom-layered.md) · [Headroom ablation](docs/headroom-retention.md) · [VSecAgent guide](docs/vsecagent.md) · [Operations](docs/operations.md)
 
-This is an independent learning implementation, not vivo's private BlueCode source. Evaluation includes deterministic synthetic replays and small coding tasks executed by a real LLM through OpenCode; their metrics are reported separately.
+This learning project is independent of vivo’s private implementation. Synthetic replays and tasks run through OpenCode with a live model are reported separately.
 
-## Order and after-sales evaluation
+## Find a failure in an earlier test run
 
-The new [business evaluation guide](docs/order-after-sales-evaluation.md) covers three fixed order, cancellation and partial-refund tasks, container execution, an external HTTP acceptance checker and a 12 natural + 4 pressure-run Baseline/RTK+Headroom comparison. Run `bun run eval:business plan`, `bun run eval:business validate --output /tmp/business-acceptance.json`, then `bun run eval:business:build` and the guide's offline smoke test. The [interview walkthrough](docs/order-after-sales-interview.md) and [progress ledger](docs/order-after-sales-progress.md) distinguish local mechanism evidence from online results. All 16 free-model runs are currently pending a Zen credential; no business accuracy or provider token benefit is claimed.
+Suppose a test produces a long log. RTK condenses repetitive output and preserves failure diagnostics. As the conversation grows, headroomd can archive earlier observations. To revisit a validation failure, search the archive for the current project and session.
 
-## How it works
+```text
+headroom_retrieve(query="src/auth.ts validation", maxTokens=2048)
+```
 
-| Component | Responsibility |
-|---|---|
-| RTK | Condenses recognized command output, preserving code, changed diff lines and complete failure diagnostics. The 512-token target is soft; protected content can exceed it. |
-| headroomd | Archives older tool observations and explicitly marked materials; maintains task state and budgeted hierarchical memory; reuses unchanged analysis and applies safe local replacements across protected content. User requirements, corrections, recent turns, active tools and unsupported content remain protected. |
-| VSecAgent | Eight local rule families and limited JS/TS and Bash syntax analysis; high-confidence critical risks are blocked and tool/model/archive text is sanitized. Off by default; the security example uses enforce. |
-| Plugin | Owns clients and state per instance; binds retrieval to actual project/session IDs; coordinates model limits and upstream compaction. |
-| Retrieval | Returns FTS5/BM25 match snippets first, then expands original text, archive history or summary nodes through bounded cursors. Retrieval output bypasses RTK. |
-
-The new headroom strategy is enabled with `headroom.strategy: "layered"`. The default remains `legacy` while rollout acceptance is incomplete. Both rule paths work offline; the optional background LLM summarizer is disabled by default. See the [configuration and acceptance decision](docs/headroom-layered-acceptance.md#默认策略决定).
-
-RTK uses protocol v3 over stdio; headroomd uses protocol v3 over a Unix socket. Durable data lives outside temporary runtime sockets. Compression errors preserve filtered host-visible content or pause planning; retrieval reports missing or corrupt archives explicitly. RTK stores the sanitized text it receives, which may already have been truncated by the host.
-
-`security.mode: "enforce"` operates independently of compression switches. Scanner failures block writes, execution and unknown side effects; failed sanitization withholds the affected text. Secure archives are policy-bound and recover complete sanitized evidence. Manual shell, command-template shell, later plugin mutation, filesystem races and non-text attachments are declared coverage limits. See the [secure example](examples/opencode-security.json) and [implementation guide](docs/vsecagent.md).
-
-## VSecAgent local acceptance
-
-After fixes, the frozen 320-case suite detects **160/160** risk cases and blocks **78/78** prelabelled critical cases, with **0/160** false blocks or warnings on benign cases. The first failed run is preserved; retests are not unseen holdout evidence. Coverage remains limited to the declared syntax and rules. [Quality and performance report](docs/vsecagent-evaluation.md)
-
-Actual **OpenCode 1.18.23**, driven by a local mock model, validates built-ins, multi-file patches, MCP, subagents, code-mode and scanner failure with **zero external LLM calls**. Security-off legacy and layered compression replays retain identical token totals. CI includes an offline security quality gate; withholding evidence never counts as compression savings. [Host and compatibility evidence](docs/vsecagent-integration.md)
+Read the matches first, then expand the relevant source. With security checks enabled, retrieval returns the sanitized text that was archived. [Retrieval examples and pagination](docs/headroom-layered.md)
 
 ## Implementation architecture
 
@@ -193,6 +177,28 @@ The optional summarizer uses an independent text API, outside the OpenCode Agent
 
 Source: [runtime](packages/plugin/src/runtime.ts), [layered planner](packages/headroomd/src/layered.ts), [atomic operations](packages/headroomd/src/layered-operations.ts), [node storage](packages/headroomd/src/store/nodes.ts), [node retrieval](packages/headroomd/src/node-retrieval.ts), [background enhancement](packages/headroomd/src/enhancement-integration.ts). See the [guide](docs/headroom-layered.md) and [protocol](docs/protocol.md) for configuration, budgets and migration.
 
+## How it works
+
+| Component | Responsibility |
+|---|---|
+| RTK | Condenses recognized command output, preserving code, changed diff lines and complete failure diagnostics. The 512-token target is soft; protected content can exceed it. |
+| headroomd | Archives older tool observations and explicitly marked materials; maintains task state and budgeted hierarchical memory; reuses unchanged analysis and applies safe local replacements across protected content. User requirements, corrections, recent turns, active tools and unsupported content remain protected. |
+| VSecAgent | Eight local rule families and limited JS/TS and Bash syntax analysis; high-confidence critical risks are blocked and tool/model/archive text is sanitized. Off by default; the security example uses enforce. |
+| Plugin | Owns clients and state per instance; binds retrieval to actual project/session IDs; coordinates model limits and upstream compaction. |
+| Retrieval | Returns FTS5/BM25 match snippets first, then expands original text, archive history or summary nodes through bounded cursors. Retrieval output bypasses RTK. |
+
+The new headroom strategy is enabled with `headroom.strategy: "layered"`. The default remains `legacy` while rollout acceptance is incomplete. Both rule paths work offline; the optional background LLM summarizer is disabled by default. See the [configuration and acceptance decision](docs/headroom-layered-acceptance.md#默认策略决定).
+
+RTK uses protocol v3 over stdio; headroomd uses protocol v3 over a Unix socket. Durable data lives outside temporary runtime sockets. Compression errors preserve filtered host-visible content or pause planning; retrieval reports missing or corrupt archives explicitly. RTK stores the sanitized text it receives, which may already have been truncated by the host.
+
+`security.mode: "enforce"` operates independently of compression switches. Scanner failures block writes, execution and unknown side effects; failed sanitization withholds the affected text. Secure archives are policy-bound and recover complete sanitized evidence. Manual shell, command-template shell, later plugin mutation, filesystem races and non-text attachments are declared coverage limits. See the [secure example](examples/opencode-security.json) and [implementation guide](docs/vsecagent.md).
+
+## VSecAgent local acceptance
+
+After fixes, the frozen 320-case suite detects **160/160** risk cases and blocks **78/78** prelabelled critical cases, with **0/160** false blocks or warnings on benign cases. The first failed run is preserved; retests are not unseen holdout evidence. Coverage remains limited to the declared syntax and rules. [Quality and performance report](docs/vsecagent-evaluation.md)
+
+Actual **OpenCode 1.18.23**, driven by a local mock model, validates built-ins, multi-file patches, MCP, subagents, code-mode and scanner failure with **zero external LLM calls**. Security-off legacy and layered compression replays retain identical token totals. CI includes an offline security quality gate; withholding evidence never counts as compression savings. [Host and compatibility evidence](docs/vsecagent-integration.md)
+
 ## Run locally
 
 Use **Bun 1.4.0**. Linux and macOS are intended platforms. Local verification was on macOS; see the [CI runs](https://github.com/EthyleneC2H4/Bluecode/actions) for platform-specific results.
@@ -292,6 +298,10 @@ Eight scenarios at 50, 200 and 1,000 turns produce 24 histories, replayed throug
 | Engineering replay with query plus first-hit expansion | 197,686 → 181,048 (**−8.42%**); both strategies retain 10/10 facts and 3/3 constraints |
 
 Timeouts are excluded from savings, not counted as zero input. These observations and the pressure-only live configuration leave rollout gates open: **`legacy` remains the default and LLM enhancement stays disabled**. Raw records: [dedicated replay](packages/eval/headroom-layered-results.json).
+
+### Orders and refunds
+
+The repository includes [offline acceptance results](packages/eval/evidence/order-after-sales/acceptance-validity.json). All 16 runs in the [online plan](packages/eval/evidence/order-after-sales/online-pending.json) are marked `not_run`. See the [evaluation guide](docs/order-after-sales-evaluation.md), [walkthrough](docs/order-after-sales-interview.md) and [progress log](docs/order-after-sales-progress.md).
 
 ## Development
 
