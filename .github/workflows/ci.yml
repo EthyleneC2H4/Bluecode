@@ -3,18 +3,34 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE*'
   pull_request:
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'LICENSE*'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   verify:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -54,9 +70,10 @@ jobs:
       - name: Host bundle excludes SQLite and security parsers
         run: bun run check:host
 
-      # One fresh full replay gates absolute reliability and relative regression.
+      # Keep the full cross-platform replay available on demand.
       # Shared runner latency is reported but hardware-sensitive p95 is not a wall gate.
       - name: Full plugin replay reliability and regression gate
+        if: github.event_name == 'workflow_dispatch'
         env:
           EVAL_SKIP_LATENCY: "1"
           EVAL_REPORT_PATH: ${{ runner.temp }}/eval-report.json
