@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="289" viewBox="0 0 880 289" role="img" aria-labelledby="title desc">
+<title id="title">Input tokens in query-only replay</title>
+<desc id="desc">Eleven recorded fixtures, one previous turn retained. Combined compression reduces replay input by 41.87 percent.</desc>
+<rect x="0" y="0" width="880" height="289" rx="16" fill="#F5F8FB"/>
+<text x="30" y="41" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" text-anchor="start" fill="#17263A">Input tokens across 11 replays</text>
+<text x="850" y="40" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="500" text-anchor="end" fill="#495D75">Query-only retrieval</text>
+<line x1="30" y1="62" x2="850" y2="62" stroke="#CBD8E4" stroke-width="1"/>
+<text x="30" y="102" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#17263A">Original input</text>
+<rect x="207" y="85" width="408" height="20" rx="4" fill="#E2E9F0"/>
+<rect x="207" y="85" width="408" height="20" rx="4" fill="#9AADC2"/>
+<text x="725" y="102" font-family="Menlo,Consolas,monospace" font-size="19" font-weight="500" text-anchor="end" fill="#17263A">582,501</text>
+<text x="849" y="102" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="end" fill="#495D75">Baseline</text>
+<text x="30" y="154" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#17263A">RTK only</text>
+<rect x="207" y="137" width="408" height="20" rx="4" fill="#E2E9F0"/>
+<rect x="207" y="137" width="325.546" height="20" rx="4" fill="#4E7BB9"/>
+<text x="725" y="154" font-family="Menlo,Consolas,monospace" font-size="19" font-weight="500" text-anchor="end" fill="#17263A">464,781</text>
+<text x="849" y="154" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="end" fill="#495D75">−20.21%</text>
+<text x="30" y="206" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#17263A">Layered memory</text>
+<rect x="207" y="189" width="408" height="20" rx="4" fill="#E2E9F0"/>
+<rect x="207" y="189" width="273.888" height="20" rx="4" fill="#4E7BB9"/>
+<text x="725" y="206" font-family="Menlo,Consolas,monospace" font-size="19" font-weight="500" text-anchor="end" fill="#17263A">391,029</text>
+<text x="849" y="206" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="400" text-anchor="end" fill="#495D75">−32.87%</text>
+<text x="30" y="258" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" text-anchor="start" fill="#17263A">RTK + memory</text>
+<rect x="207" y="241" width="408" height="20" rx="4" fill="#E2E9F0"/>
+<rect x="207" y="241" width="237.154" height="20" rx="4" fill="#098475"/>
+<text x="725" y="258" font-family="Menlo,Consolas,monospace" font-size="19" font-weight="500" text-anchor="end" fill="#17263A">338,584</text>
+<text x="849" y="258" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" text-anchor="end" fill="#087567">−41.87%</text>
+</svg>
